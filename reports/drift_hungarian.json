@@ -1,0 +1,103 @@
+{
+  "source": "hungarian",
+  "model_version": 3,
+  "run_id": "d56980362eb340d3bb48c5ddc034a7da",
+  "status": "ALERTE",
+  "weighted_psi": 1.6423,
+  "p_value": 0.001,
+  "n_reference": 227,
+  "n_current": 294,
+  "features": {
+    "ca": {
+      "ks": 0.5977,
+      "ks_p_bonferroni": 0.0,
+      "psi": 3.3631,
+      "importance_ref": 0.8564,
+      "importance_cur": 0.8618
+    },
+    "slope": {
+      "ks": 0.7119,
+      "ks_p_bonferroni": 0.0,
+      "psi": 2.5495,
+      "importance_ref": 0.231,
+      "importance_cur": 0.2862
+    },
+    "thal": {
+      "ks": 0.5719,
+      "ks_p_bonferroni": 0.0,
+      "psi": 2.0105,
+      "importance_ref": 0.8196,
+      "importance_cur": 0.8353
+    },
+    "fbs": {
+      "ks": 0.3557,
+      "ks_p_bonferroni": 0.0,
+      "psi": 1.6717,
+      "importance_ref": 0.0137,
+      "importance_cur": 0.0148
+    },
+    "cp": {
+      "ks": 0.3548,
+      "ks_p_bonferroni": 0.0,
+      "psi": 1.271,
+      "importance_ref": 0.8071,
+      "importance_cur": 0.9349
+    },
+    "restecg": {
+      "ks": 0.6217,
+      "ks_p_bonferroni": 0.0,
+      "psi": 1.2673,
+      "importance_ref": 0.1775,
+      "importance_cur": 0.2421
+    },
+    "oldpeak": {
+      "ks": 0.412,
+      "ks_p_bonferroni": 0.0,
+      "psi": 0.9362,
+      "importance_ref": 0.2207,
+      "importance_cur": 0.3096
+    },
+    "age": {
+      "ks": 0.3395,
+      "ks_p_bonferroni": 0.0,
+      "psi": 0.6363,
+      "importance_ref": 0.326,
+      "importance_cur": 0.2335
+    },
+    "exang": {
+      "ks": 0.2612,
+      "ks_p_bonferroni": 0.0,
+      "psi": 0.5176,
+      "importance_ref": 0.0833,
+      "importance_cur": 0.09
+    },
+    "chol": {
+      "ks": 0.2683,
+      "ks_p_bonferroni": 0.0,
+      "psi": 0.4923,
+      "importance_ref": 0.2084,
+      "importance_cur": 0.1519
+    },
+    "trestbps": {
+      "ks": 0.1633,
+      "ks_p_bonferroni": 0.0239,
+      "psi": 0.3096,
+      "importance_ref": 0.0403,
+      "importance_cur": 0.0446
+    },
+    "thalach": {
+      "ks": 0.2348,
+      "ks_p_bonferroni": 0.0,
+      "psi": 0.2478,
+      "importance_ref": 0.217,
+      "importance_cur": 0.2147
+    },
+    "sex": {
+      "ks": 0.1567,
+      "ks_p_bonferroni": 0.0417,
+      "psi": 0.2271,
+      "importance_ref": 0.3152,
+      "importance_cur": 0.3174
+    }
+  }
+}

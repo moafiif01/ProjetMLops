@@ -1,0 +1,36 @@
+scenario,niveau,entrees,predictions,shap,erreur,taux_erreur,changement_avis
+Patients d'un autre hôpital (réel),0.0,0.017,0.033,0.05,0.033,0.17,
+Patients d'un autre hôpital (réel),0.1,0.933,0.033,0.067,0.067,0.179,
+Patients d'un autre hôpital (réel),0.2,1.0,0.167,0.283,0.1,0.184,
+Patients d'un autre hôpital (réel),0.3,1.0,0.117,0.7,0.083,0.192,
+Patients d'un autre hôpital (réel),0.5,1.0,0.35,1.0,0.117,0.211,
+Patients d'un autre hôpital (réel),0.75,1.0,0.717,1.0,0.233,0.228,
+Patients d'un autre hôpital (réel),1.0,1.0,0.917,1.0,0.167,0.23,
+Examens ca et thal manquants (simulé),0.0,0.05,0.05,0.05,0.017,0.176,0.0
+Examens ca et thal manquants (simulé),0.1,0.433,0.033,0.017,0.05,0.174,0.016
+Examens ca et thal manquants (simulé),0.2,1.0,0.1,0.283,0.1,0.196,0.031
+Examens ca et thal manquants (simulé),0.3,1.0,0.117,0.733,0.083,0.19,0.048
+Examens ca et thal manquants (simulé),0.5,1.0,0.217,1.0,0.117,0.203,0.08
+Examens ca et thal manquants (simulé),0.75,1.0,0.483,1.0,0.183,0.228,0.118
+Examens ca et thal manquants (simulé),1.0,1.0,0.767,1.0,0.2,0.242,0.164
+Biais de fréquence cardiaque (simulé),0.0,0.0,0.067,0.067,0.1,0.172,0.0
+Biais de fréquence cardiaque (simulé),0.1,0.067,0.033,0.033,0.033,0.174,0.006
+Biais de fréquence cardiaque (simulé),0.2,0.1,0.1,0.05,0.067,0.171,0.011
+Biais de fréquence cardiaque (simulé),0.3,0.233,0.067,0.267,0.05,0.168,0.017
+Biais de fréquence cardiaque (simulé),0.5,0.95,0.217,0.517,0.117,0.18,0.033
+Biais de fréquence cardiaque (simulé),0.75,1.0,0.283,0.917,0.05,0.169,0.04
+Biais de fréquence cardiaque (simulé),1.0,1.0,0.367,0.967,0.05,0.179,0.047
+Contrôle négatif : glycémie (simulé),0.0,0.033,0.033,0.033,0.1,0.177,0.0
+Contrôle négatif : glycémie (simulé),0.1,0.033,0.05,0.033,0.033,0.18,0.0
+Contrôle négatif : glycémie (simulé),0.2,0.017,0.067,0.067,0.033,0.173,0.001
+Contrôle négatif : glycémie (simulé),0.3,0.15,0.067,0.067,0.05,0.172,0.002
+Contrôle négatif : glycémie (simulé),0.5,0.867,0.033,0.067,0.067,0.177,0.004
+Contrôle négatif : glycémie (simulé),0.75,1.0,0.083,0.1,0.017,0.168,0.007
+Contrôle négatif : glycémie (simulé),1.0,1.0,0.017,0.117,0.017,0.171,0.005
+Dérive de concept : étiquettes (simulé),0.0,0.033,0.05,0.067,0.033,0.173,0.0
+Dérive de concept : étiquettes (simulé),0.1,0.033,0.05,0.033,0.1,0.196,0.0
+Dérive de concept : étiquettes (simulé),0.2,0.017,0.067,0.033,0.283,0.226,0.0
+Dérive de concept : étiquettes (simulé),0.3,0.033,0.067,0.083,0.25,0.236,0.0
+Dérive de concept : étiquettes (simulé),0.5,0.017,0.05,0.05,0.6,0.292,0.0
+Dérive de concept : étiquettes (simulé),0.75,0.05,0.067,0.017,0.883,0.354,0.0
+Dérive de concept : étiquettes (simulé),1.0,0.017,0.05,0.033,0.95,0.402,0.0

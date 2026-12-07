@@ -1,0 +1,103 @@
+{
+  "source": "cleveland",
+  "model_version": 3,
+  "run_id": "d56980362eb340d3bb48c5ddc034a7da",
+  "status": "OK",
+  "weighted_psi": 0.0529,
+  "p_value": 0.754,
+  "n_reference": 227,
+  "n_current": 76,
+  "features": {
+    "chol": {
+      "ks": 0.1952,
+      "ks_p_bonferroni": 0.2913,
+      "psi": 0.1482,
+      "importance_ref": 0.2084,
+      "importance_cur": 0.1956
+    },
+    "oldpeak": {
+      "ks": 0.0737,
+      "ks_p_bonferroni": 1.0,
+      "psi": 0.114,
+      "importance_ref": 0.2207,
+      "importance_cur": 0.2317
+    },
+    "slope": {
+      "ks": 0.1071,
+      "ks_p_bonferroni": 1.0,
+      "psi": 0.0814,
+      "importance_ref": 0.231,
+      "importance_cur": 0.2383
+    },
+    "restecg": {
+      "ks": 0.0809,
+      "ks_p_bonferroni": 1.0,
+      "psi": 0.0781,
+      "importance_ref": 0.1775,
+      "importance_cur": 0.1836
+    },
+    "ca": {
+      "ks": 0.13,
+      "ks_p_bonferroni": 1.0,
+      "psi": 0.0658,
+      "importance_ref": 0.8564,
+      "importance_cur": 0.9054
+    },
+    "sex": {
+      "ks": 0.0897,
+      "ks_p_bonferroni": 1.0,
+      "psi": 0.0581,
+      "importance_ref": 0.3152,
+      "importance_cur": 0.3165
+    },
+    "age": {
+      "ks": 0.0911,
+      "ks_p_bonferroni": 1.0,
+      "psi": 0.044,
+      "importance_ref": 0.326,
+      "importance_cur": 0.3504
+    },
+    "thal": {
+      "ks": 0.0854,
+      "ks_p_bonferroni": 1.0,
+      "psi": 0.0395,
+      "importance_ref": 0.8196,
+      "importance_cur": 0.7736
+    },
+    "fbs": {
+      "ks": 0.054,
+      "ks_p_bonferroni": 1.0,
+      "psi": 0.0366,
+      "importance_ref": 0.0137,
+      "importance_cur": 0.0146
+    },
+    "exang": {
+      "ks": 0.1006,
+      "ks_p_bonferroni": 1.0,
+      "psi": 0.0313,
+      "importance_ref": 0.0833,
+      "importance_cur": 0.0875
+    },
+    "cp": {
+      "ks": 0.083,
+      "ks_p_bonferroni": 1.0,
+      "psi": 0.0151,
+      "importance_ref": 0.8071,
+      "importance_cur": 0.8217
+    },
+    "trestbps": {
+      "ks": 0.0685,
+      "ks_p_bonferroni": 1.0,
+      "psi": 0.0119,
+      "importance_ref": 0.0403,
+      "importance_cur": 0.0392
+    },
+    "thalach": {
+      "ks": 0.09,
+      "ks_p_bonferroni": 1.0,
+      "psi": 0.0114,
+      "importance_ref": 0.217,
+      "importance_cur": 0.2144
+    }
+  }
+}

@@ -1,0 +1,14 @@
+mlflow==3.18.0
+xgboost==3.4.1
+shap==0.54.1
+scikit-learn==1.9.1
+pandas==2.3.3  # evidently 0.7 est incompatible avec pandas 3
+numpy==2.5.5
+scipy==1.18.1
+matplotlib==3.11.2
+fastapi==0.165.1
+uvicorn==0.55.0
+evidently==0.7.23
+httpx==0.29.0
+pytest==9.2.0
+ruff==0.17.6

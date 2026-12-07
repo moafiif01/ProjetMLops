@@ -1,0 +1,7 @@
+scenario,type,taux_acceptation
+Autre graine aléatoire,légitime,1.0
+Autre découpage des patients,légitime,0.95
+10 % d'étiquettes fausses,dégradé,0.75
+25 % d'étiquettes fausses,dégradé,0.1
+Colonnes ca et chol inversées,défectueux,0.0
+Étiquettes mélangées,défectueux,0.0

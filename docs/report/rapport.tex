@@ -1,0 +1,418 @@
+% Rapport du mini-projet. Compilation : tectonic rapport.tex
+% Les chiffres viennent de generated/resultats.tex (python -m experiments.export_latex).
+\documentclass[11pt,a4paper]{article}
+
+\usepackage{fontspec}
+\usepackage[french]{babel}
+\usepackage[a4paper,margin=2.4cm]{geometry}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usepackage{caption}
+\usepackage{enumitem}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage[hidelinks]{hyperref}
+
+\graphicspath{{../../reports/}}
+\input{generated/resultats.tex}
+
+\definecolor{accent}{HTML}{2A78D6}
+\definecolor{muted}{HTML}{666666}
+\hypersetup{colorlinks=true,linkcolor=black,urlcolor=accent,citecolor=accent}
+\captionsetup{font=small,labelfont=bf}
+\setlist{itemsep=2pt,topsep=4pt}
+\setlength{\parskip}{4pt}
+\renewcommand{\arraystretch}{1.15}
+\setcounter{tocdepth}{1}
+\setlength{\emergencystretch}{2em}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\color{muted}Pipeline MLOps explicable, risque cardiaque}
+\fancyhead[R]{\small\color{muted}ENSAM Rabat, 2026/2027}
+\fancyfoot[C]{\small\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\lstset{basicstyle=\ttfamily\footnotesize,frame=single,rulecolor=\color{black!25},
+  backgroundcolor=\color{black!3},columns=fullflexible,breaklines=true,
+  literate={é}{{\'e}}1 {è}{{\`e}}1 {à}{{\`a}}1}
+
+% Emplacement réservé : #1 hauteur, #2 consigne (ce qu'il faut y mettre).
+\newcommand{\placeholder}[2]{%
+  \begin{tikzpicture}
+    \node[draw=black!35, dashed, line width=0.8pt, fill=black!3,
+          minimum width=0.96\linewidth, minimum height=#1,
+          text width=0.82\linewidth, align=center, font=\small\color{black!55}]
+          {\textbf{[À compléter]}\\[3pt] #2};
+  \end{tikzpicture}}
+
+\begin{document}
+
+% ---------------------------------------------------------------- Page de garde
+\begin{titlepage}
+  \thispagestyle{empty}
+  \centering
+  \placeholder{2.6cm}{Logos de l'Université Mohammed V et de l'ENSAM Rabat}
+
+  \vspace{1.2cm}
+  {\large Université Mohammed V -- ENSAM Rabat\par}
+  {\large Filière INDIA -- Semestre 5\par}
+  {\large Module MLOps et Cloud computing\par}
+
+  \vspace{2cm}
+  {\color{accent}\rule{\linewidth}{1pt}}\\[0.5cm]
+  {\LARGE\bfseries Pipeline MLOps explicable pour la prédiction du risque cardiaque\par}
+  \vspace{0.3cm}
+  {\large Peut-on détecter à l'avance qu'un modèle clinique change d'avis\\ grâce à la dérive de ses explications~?\par}
+  {\color{accent}\rule{\linewidth}{1pt}}
+
+  \vspace{2.2cm}
+  \begin{tabular}{rl}
+    Réalisé par : & \textbf{[Nom Prénom]} \\
+                  & \textbf{[Nom Prénom]} \\[6pt]
+    Encadré par : & Pr. El Qadi \\[6pt]
+    Code source : & \url{https://github.com/[compte]/heart-risk-xai-mlops}
+  \end{tabular}
+
+  \vfill
+  {\large Année universitaire 2026/2027\par}
+\end{titlepage}
+
+% ---------------------------------------------------------------- Résumé
+\section*{Résumé}
+Nous avons construit un modèle XGBoost qui prédit la présence d'une maladie coronarienne à partir de 13 mesures cliniques. Chaque prédiction est accompagnée de ses trois principaux facteurs SHAP. L'explainer SHAP est traité comme un composant MLOps à part entière : il est versionné dans MLflow avec le modèle, vérifié avant chaque mise en production, contrôlé par l'intégration continue et surveillé en production.
+
+Notre réponse à la question posée est nuancée. La dérive des explications prévient bien avant la hausse des erreurs lorsque la population ou les mesures changent. Par exemple, quand 30\,\% des patients n'ont plus deux examens clés, elle donne l'alarme dans \examsShap{} des lots, alors que le modèle n'a changé d'avis que pour \examsFlip{} des patients. Elle reste en revanche aveugle à un changement de la définition de la maladie, qui ne se voit qu'en comparant les prédictions aux diagnostics confirmés.
+
+\vspace{2pt}
+\noindent\textbf{Mots-clés :} MLOps, SHAP, explicabilité, dérive de données, MLflow, santé.
+
+\tableofcontents
+\newpage
+
+% ---------------------------------------------------------------- 1
+\section{Introduction}
+Un modèle de prédiction clinique peut perdre en qualité sans que rien ne casse : il continue à répondre, mais ses réponses deviennent moins justes. Cela arrive quand les patients changent (nouvel hôpital, nouvelle population), quand les mesures changent (nouvel appareil, examen abandonné) ou quand la définition même de la maladie évolue. Les diagnostics confirmés, qui permettraient de mesurer les erreurs, arrivent souvent des semaines plus tard.
+
+Les explications SHAP décrivent comment le modèle arrive à chaque prédiction. Si leur distribution se met à changer, cela signifie que le modèle raisonne sur des patients différents de ceux qu'il a connus. L'énoncé pose donc une question précise : \emph{lorsque le modèle change d'avis en environnement clinique, pouvons-nous le détecter à l'avance grâce à la dérive des explications~?}
+
+Pour y répondre honnêtement, il faut que l'explainer lui-même soit fiable. Nous avons donc construit un pipeline complet dans lequel l'explainer est enregistré, rechargé, testé et surveillé au même titre que le modèle, puis nous avons mesuré sa capacité d'alerte face à d'autres surveillances plus simples.
+
+Ce rapport présente les données et le modèle (section~\ref{sec:modele}), l'architecture MLOps (section~\ref{sec:archi}), l'API (section~\ref{sec:api}), la surveillance de dérive (section~\ref{sec:derive}), l'expérience qui répond à la question (section~\ref{sec:experience}), puis les enjeux de conformité médicale (section~\ref{sec:conformite}).
+
+% ---------------------------------------------------------------- 2
+\section{Données et modèle}\label{sec:modele}
+
+\subsection{Données}
+Nous utilisons le jeu UCI Heart Disease~\cite{uci,detrano}. Le modèle est entraîné sur les 303 patients de la Cleveland Clinic, avec \nTrain{} patients pour l'entraînement et \nTest{} patients gardés pour le test (découpage stratifié). La cible vaut 1 lorsqu'au moins une artère présente un rétrécissement de plus de 50\,\%.
+
+Le jeu contient aussi les patients de trois autres hôpitaux (Hongrie, Suisse, Long Beach). Nous ne les utilisons jamais pour l'entraînement : ils servent à tester la dérive sur de vrais patients venus d'ailleurs.
+
+Deux traitements seulement sont appliqués. Les valeurs « ? » deviennent des valeurs manquantes. Un cholestérol ou une pression artérielle égal à 0, physiologiquement impossible, est aussi traité comme manquant. Un script télécharge les fichiers à la source et vérifie leur empreinte SHA-256, également enregistrée dans MLflow à chaque entraînement.
+
+\subsection{Modèle}
+Le modèle est un XGBoost~\cite{xgboost} volontairement simple : 150 arbres de profondeur 3, avec un taux d'apprentissage faible et une régularisation, adaptés à un petit jeu de données. Les 13 variables sont utilisées sans transformation, de sorte que chaque valeur SHAP correspond à une mesure connue du clinicien. XGBoost gère lui-même les valeurs manquantes.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Performances du modèle en production (version \modelVersion, run \runId).}
+  \begin{tabular}{lr}
+    \toprule
+    Mesure & Valeur \\
+    \midrule
+    AUC, validation croisée à 5 plis & \cvAuc{} $\pm$ \cvAucStd \\
+    AUC, test & \testAuc \\
+    Exactitude, test (seuil \seuilDecision) & \testAccuracy \\
+    Sensibilité, test (seuil \seuilDecision) & \testRecall \\
+    Score de Brier, test & \testBrier \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+Avec seulement \nTest{} patients de test, ces valeurs restent imprécises. L'objectif de l'énoncé n'est d'ailleurs pas de maximiser l'AUC. Notons qu'au seuil de \seuilDecision, le modèle manque environ un malade sur six : pour un dépistage, il faudrait abaisser le seuil afin de privilégier la sensibilité.
+
+\subsection{Explications globales}
+SHAP~\cite{lundberg2017} attribue à chaque variable une contribution à la prédiction. Pour les modèles à base d'arbres, TreeSHAP~\cite{lundberg2020} calcule ces valeurs exactement et rapidement. La somme des contributions et d'une valeur de base redonne exactement la sortie du modèle, en log-odds. Nous utilisons cette propriété comme test (section~\ref{sec:controles}).
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.66\linewidth]{shap_summary.png}
+  \caption{Résumé SHAP sur les patients d'entraînement. Chaque point est un patient ; sa couleur indique la valeur de la mesure (rouge = élevée).}
+  \label{fig:shap}
+\end{figure}
+
+La figure~\ref{fig:shap} montre que trois variables dominent : le nombre de vaisseaux colorés en fluoroscopie (\texttt{ca}), la scintigraphie au thallium (\texttt{thal}) et le type de douleur thoracique (\texttt{cp}). Ce classement est cohérent avec la clinique : ces examens visent directement les artères coronaires. Une valeur SHAP décrit toutefois le fonctionnement du modèle, et non la cause de la maladie.
+
+% ---------------------------------------------------------------- 3
+\section{Architecture MLOps}\label{sec:archi}
+
+\subsection{Vue d'ensemble}
+La figure~\ref{fig:archi} résume le pipeline. Un entraînement produit un \emph{run} MLflow qui regroupe quatre éléments : le modèle, l'explainer, le résumé SHAP et un fichier de référence contenant les patients d'entraînement avec leurs valeurs SHAP. Ce fichier de référence sert à trois usages : le test de cohérence de l'explainer, le contrôle de classement et la surveillance de dérive.
+
+\begin{figure}[htbp]
+  \centering
+  \placeholder{4.4cm}{Diagramme d'architecture. Boîtes de gauche à droite : Données UCI (4 hôpitaux) $\rightarrow$ Entraînement (\texttt{src/train.py}) $\rightarrow$ Registre MLflow (modèle + explainer + référence SHAP) $\rightarrow$ Contrôles (relecture, additivité, classement) $\rightarrow$ alias \texttt{champion} $\rightarrow$ API FastAPI $\rightarrow$ Journal d'audit $\rightarrow$ Rapport de dérive (PSI, KS, Evidently). Flèche de retour en pointillés : alerte $\rightarrow$ réentraînement. Encadrer la CI GitHub Actions autour des trois premières étapes.}
+  \caption{Architecture du pipeline.}
+  \label{fig:archi}
+\end{figure}
+
+\subsection{Versionnement du modèle et de l'explainer}
+Le modèle est enregistré avec \texttt{mlflow.xgboost} et l'explainer avec la fonction \texttt{mlflow.shap.\allowbreak log\_explainer}. Chacun reçoit un numéro de version dans le registre MLflow. Deux alias désignent les versions utiles :
+\begin{itemize}
+  \item \texttt{candidate} : la dernière version entraînée, en attente des contrôles ;
+  \item \texttt{champion} : la version servie par l'API.
+\end{itemize}
+Les deux alias sont toujours placés \emph{ensemble} sur le modèle et l'explainer d'un même run. Au chargement, l'API vérifie que les deux versions proviennent bien du même run : un explainer ne peut donc jamais expliquer un autre modèle que le sien.
+
+\begin{figure}[htbp]
+  \centering
+  \placeholder{3.4cm}{Capture d'écran de l'interface MLflow (\texttt{mlflow ui --backend-store-uri sqlite:///mlflow.db}), onglet \emph{Models} : les modèles \texttt{heart-risk-model} et \texttt{heart-risk-explainer} avec leurs versions et les alias \texttt{champion} et \texttt{candidate}.}
+  \caption{Registre MLflow : modèle et explainer versionnés ensemble.}
+\end{figure}
+
+\subsection{Contrôles avant mise en production}\label{sec:controles}
+Une nouvelle version ne devient \texttt{champion} qu'après trois contrôles.
+\begin{enumerate}
+  \item \textbf{Relecture.} L'explainer est rechargé depuis le registre et doit redonner les valeurs SHAP calculées à l'entraînement (écart maximal $10^{-3}$).
+  \item \textbf{Additivité.} La valeur de base plus la somme des valeurs SHAP doit redonner la sortie du modèle. Ce test détecte un explainer associé au mauvais modèle.
+  \item \textbf{Classement.} Les trois variables les plus importantes doivent être celles de la référence versionnée dans Git, et la corrélation de rang de Spearman sur les 13 variables doit atteindre au moins 0,6.
+\end{enumerate}
+Les deux premiers contrôles sont refaits à chaque démarrage de l'API, qui refuse de démarrer en cas d'échec. Sans référence validée, aucune version n'est promue.
+
+\paragraph{Ces contrôles ont servi pendant le projet.} La version 0.54 de SHAP enregistre un \texttt{TreeExplainer} sans erreur, mais le fichier produit est illisible : la sauvegarde écrit un champ que le chargement ne sait pas relire. Notre première version a donc promu un explainer inutilisable. Le contrôle de relecture a été ajouté pour cette raison, et le défaut est contourné dans \texttt{train.py}.
+
+Nous avons aussi inversé volontairement deux colonnes (\texttt{ca} et \texttt{chol}) avant l'entraînement. L'AUC est restée bonne (0,909, contre 0,905 pour le modèle sain) : un contrôle de performance aurait laissé passer ce modèle défectueux. Le contrôle de classement l'a bloqué.
+
+\subsection{Choix des seuils du contrôle de classement}
+Un contrôle trop strict bloquerait des modèles corrects. Nos premiers seuils (corrélation de 0,8 et quatre variables communes sur cinq) rejetaient 58\,\% des modèles simplement entraînés sur un autre découpage des patients. La cause est visible sur la figure~\ref{fig:shap} : trois variables dominent nettement, tandis que les suivantes ont des importances proches, et leur ordre varie par hasard.
+
+Nous avons donc fixé la règle sur des essais exploratoires, puis l'avons validée sur 60 nouveaux entraînements par situation, avec des graines aléatoires jamais utilisées (tableau~\ref{tab:gate}).
+
+\begin{table}[htbp]
+  \centering
+  \caption{Part des modèles acceptés par le contrôle de classement (60 entraînements par ligne).}
+  \label{tab:gate}
+  \begin{tabular}{llr}
+    \toprule
+    Situation & Type & Acceptés \\
+    \midrule
+    \gateRows
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+Le contrôle accepte presque tous les modèles légitimes et rejette tous les modèles défectueux. En revanche, il laisse passer une dégradation légère des étiquettes dans \gateNoiseTen{} des cas : il complète la mesure de performance, il ne la remplace pas.
+
+\subsection{Intégration continue}
+À chaque \emph{push}, GitHub Actions installe les dépendances, vérifie le style du code, réentraîne le modèle, exécute le contrôle de classement, lance les tests puis un rapport de dérive de contrôle. Une seule étape en échec fait échouer toute la chaîne. Les rapports produits sont conservés comme artefacts.
+
+Lorsqu'un changement de classement est voulu (nouvelles données, par exemple), la commande \texttt{python -m src.shap\_gate --update} remplace la référence. Ce changement passe par une revue de code et reste tracé dans l'historique Git.
+
+\begin{figure}[htbp]
+  \centering
+  \placeholder{3.2cm}{Capture d'écran d'une exécution GitHub Actions réussie (onglet \emph{Actions} du dépôt) montrant les étapes : Style, Entraînement, Contrôle de classement SHAP, Tests, Monitoring de dérive.}
+  \caption{Chaîne d'intégration continue.}
+\end{figure}
+
+% ---------------------------------------------------------------- 4
+\section{API de prédiction}\label{sec:api}
+L'API FastAPI expose deux routes : \texttt{/health}, qui indique les versions en service, et \texttt{/predict}. Les données reçues sont validées : une valeur hors des plages plausibles est rejetée, et un examen non réalisé peut être envoyé comme valeur nulle. Nous avons vérifié qu'aucun des 920 patients des quatre hôpitaux n'est rejeté à tort.
+
+\lstinputlisting[caption={Réponse de \texttt{/predict} pour le patient d'exemple, produite par le modèle en production.}]{generated/exemple_predict.json}
+
+Chaque facteur est donné avec un libellé lisible, la valeur du patient et sa signification (« asymptomatique » plutôt que « 4 »). Il indique aussi le sens de l'effet. La réponse signale les examens manquants, car le modèle a peu vu de données incomplètes et son estimation est alors moins sûre.
+
+Chaque prédiction ajoute une ligne au journal d'audit : identifiant, date, versions du modèle et de l'explainer, empreinte des données et valeurs SHAP. Le journal ne contient aucune mesure clinique brute (section~\ref{sec:conformite}).
+
+\begin{figure}[htbp]
+  \centering
+  \placeholder{3.4cm}{Capture d'écran de la page \texttt{http://localhost:8000/docs} (Swagger) après l'envoi du patient d'exemple à \texttt{/predict}, montrant la probabilité et les trois facteurs.}
+  \caption{Documentation interactive de l'API.}
+\end{figure}
+
+% ---------------------------------------------------------------- 5
+\section{Surveillance de la dérive}\label{sec:derive}
+
+\subsection{Méthode}
+La surveillance compare les valeurs SHAP des 200 dernières prédictions de la version en service à celles de la référence d'entraînement. Une fenêtre glissante est nécessaire : sur tout l'historique, une dérive récente serait diluée par des mois de fonctionnement normal.
+
+Pour chaque variable, on calcule deux statistiques :
+\begin{itemize}
+  \item le \textbf{PSI} (indice de stabilité de population), qui compare les proportions de patients dans 5 classes de valeurs ;
+  \item la statistique de \textbf{Kolmogorov-Smirnov} (KS), avec une correction de Bonferroni pour les 13 variables.
+\end{itemize}
+Le verdict global repose sur la moyenne des PSI, pondérée par l'importance SHAP de chaque variable. Une dérive sur une variable que le modèle n'utilise presque pas compte donc peu.
+
+\subsection{Pourquoi un test de permutation}
+Les seuils habituels du PSI (0,1 pour une vigilance, 0,2 pour une alerte) supposent de grands échantillons. Sur un petit lot, le hasard seul produit déjà des valeurs de cet ordre : sur les patients de test de Cleveland, issus du même hôpital que l'entraînement, le PSI du cholestérol vaut \cholPsiCleveland. Avec les seuils habituels, ce serait une fausse alarme.
+
+Nous calculons donc une p-value par permutation. On mélange 999 fois les patients de référence et ceux du lot étudié, puis on recalcule le score à chaque fois. La p-value est la part des mélanges qui donnent un score au moins aussi élevé que l'observé. Le statut est \emph{vigilance} si $p < 0{,}05$ et \emph{alerte} si $p < 0{,}01$. Ce test reste valide quelle que soit la taille du lot.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Rapport de dérive sur deux populations.}
+  \label{tab:derive}
+  \begin{tabular}{lrrrll}
+    \toprule
+    Patients & $n$ & PSI pondéré & $p$ & Variable la plus touchée & Statut \\
+    \midrule
+    \driftRows
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+Le tableau~\ref{tab:derive} montre que le rapport reste calme sur de nouveaux patients du même hôpital et donne l'alerte sur l'hôpital hongrois, où les examens \texttt{ca} et \texttt{thal} manquent presque toujours. Le rapport produit aussi des pages Evidently détaillant la dérive de chaque variable et, quand les diagnostics sont connus, les performances.
+
+\begin{figure}[htbp]
+  \centering
+  \placeholder{3.4cm}{Capture d'écran du rapport Evidently \texttt{reports/drift\_hungarian.html} (généré par \texttt{python -m monitoring.drift\_report --site hungarian}), montrant le tableau de dérive des valeurs SHAP par variable.}
+  \caption{Rapport de dérive Evidently sur l'hôpital hongrois.}
+\end{figure}
+
+% ---------------------------------------------------------------- 6
+\section{La dérive des explications prévient-elle à l'avance~?}\label{sec:experience}
+
+\subsection{Protocole}
+Pour savoir si SHAP prévient \emph{avant} les autres, il faut le comparer à d'autres surveillances, à taux de fausses alarmes égal. Nous comparons quatre surveillances sur des lots de 50 patients :
+\begin{itemize}
+  \item \textbf{Entrées} : PSI sur les 13 mesures brutes ;
+  \item \textbf{Prédictions} : PSI sur les probabilités prédites ;
+  \item \textbf{SHAP} : PSI pondéré sur les valeurs SHAP (notre méthode) ;
+  \item \textbf{Taux d'erreur} : test binomial du nombre d'erreurs, qui exige les diagnostics confirmés.
+\end{itemize}
+Toutes utilisent le seuil $p \le 0{,}05$. Nous appliquons cinq situations de dérive d'intensité croissante. La première utilise de vrais patients hongrois ; les quatre autres sont simulées, dont un contrôle négatif (une variable presque ignorée par le modèle) et une dérive de concept (mêmes patients, définition différente de la maladie). Chaque situation est répétée 60 fois avec un nouveau modèle et un nouveau découpage des patients. Nous mesurons aussi la part des patients pour lesquels le modèle change d'avis par rapport aux mêmes patients sans dérive.
+
+Sans dérive, SHAP donne l'alarme dans \falseAlarmShap{} des lots, conformément au seuil de 5\,\%.
+
+\subsection{Résultats}
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\linewidth]{early_warning.png}
+  \caption{Part des lots déclenchant l'alarme selon l'intensité de la dérive. La ligne grise indique le taux de fausses alarmes attendu (5\,\%).}
+  \label{fig:warning}
+\end{figure}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Part des lots déclenchant l'alarme, pour une intensité donnée.}
+  \label{tab:warning}
+  \begin{tabularx}{\linewidth}{Xrrrr}
+    \toprule
+    Situation & Entrées & Prédictions & SHAP & Erreur \\
+    \midrule
+    \warningRows
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\subsection{Interprétation}
+\paragraph{SHAP prévient avant les erreurs.} Lorsque 30\,\% des patients n'ont plus les examens \texttt{ca} et \texttt{thal}, la surveillance SHAP donne l'alarme dans \examsShap{} des lots. À ce stade, le modèle n'a changé d'avis que pour \examsFlip{} des patients, et la surveillance du taux d'erreur ne réagit que dans \examsError{} des lots. La surveillance des prédictions réagit elle aussi beaucoup plus tard : des changements de raisonnement peuvent se compenser et laisser la probabilité moyenne presque inchangée.
+
+\paragraph{SHAP n'est pas le plus rapide, mais il trie les dérives.} La surveillance des entrées réagit encore plus tôt. Mais elle donne aussi l'alarme quand le changement n'a aucune importance pour le modèle : dans le contrôle négatif, elle alerte dans \controlInputs{} des lots, contre \controlShap{} pour SHAP. Pondérée par l'importance, la dérive des explications signale les changements qui comptent pour la décision.
+
+\paragraph{SHAP est aveugle à la dérive de concept.} Si la définition de la maladie change, les patients restent les mêmes. Pour un modèle fixe, les valeurs SHAP ne dépendent que des mesures du patient : elles ne bougent donc pas (\conceptShap{} d'alarmes). Seule la comparaison avec les diagnostics confirmés révèle ce problème (\conceptError).
+
+\paragraph{Recommandation.} Nous proposons trois niveaux de surveillance complémentaires : les entrées pour la qualité des données, SHAP pour décider d'une alerte clinique, et un audit régulier des prédictions sur des diagnostics confirmés.
+
+\subsection{Limites}
+\begin{itemize}
+  \item Les données sont peu nombreuses et datent des années 1980. Les résultats devraient être confirmés sur des données actuelles.
+  \item L'intensité des dérives simulées est arbitraire. On mesure une avance en intensité de dérive, pas en jours.
+  \item À l'hôpital hongrois, \texttt{ca} et \texttt{thal} manquent presque toujours : cette dérive réelle est facile à détecter.
+  \item Avec des lots de 50 patients, le taux d'erreur est une surveillance peu sensible. Elle le serait davantage avec de plus grands lots, mais avec plus de retard.
+\end{itemize}
+
+% ---------------------------------------------------------------- 7
+\section{Conformité médicale}\label{sec:conformite}
+Le projet utilise des données publiques anonymisées. Cette section décrit ce qu'imposerait un usage réel au Maroc. Elle ne remplace pas un avis juridique.
+
+\subsection{Confidentialité}
+Les données de santé sont des données sensibles au sens de la loi 09-08~\cite{loi0908}. Leur traitement exige une autorisation préalable de la CNDP (articles 12 et 21). Une simple déclaration suffit lorsque la seule finalité est le diagnostic ou le soin, par un praticien tenu au secret (article 22). Réutiliser les données de soin pour réentraîner le modèle est une autre finalité, qui demande en principe une autorisation. Un hébergement dans le cloud à l'étranger n'est possible que vers un pays offrant une protection suffisante, sauf dérogation (articles 43 et 44).
+
+Le journal d'audit applique un principe de minimisation : il ne contient aucune mesure brute. Il n'est pas anonyme pour autant, car une valeur SHAP élevée pour \texttt{ca} révèle un examen anormal. Il doit donc être chiffré, d'accès restreint et effacé après une durée fixée.
+
+Les données reçues sont résumées par une empreinte HMAC-SHA256. La clé n'est jamais écrite dans le code : elle est lue dans l'environnement ou générée aléatoirement à l'installation. Sans clé, une simple empreinte serait inutile : les mesures cliniques ont peu de valeurs possibles, et l'on pourrait retrouver les données d'un patient par essais successifs.
+
+\begin{figure}[htbp]
+  \centering
+  \placeholder{3.2cm}{Schéma du flux des données : requête (mesures du patient) $\rightarrow$ API $\rightarrow$ réponse au clinicien ; en parallèle, journal d'audit ne recevant que l'empreinte HMAC, les versions et les valeurs SHAP. Indiquer où s'appliquent le chiffrement, le contrôle d'accès et la durée de conservation.}
+  \caption{Données conservées et données écartées.}
+\end{figure}
+
+\subsection{Réglementation}
+\begin{table}[htbp]
+  \centering
+  \caption{Textes applicables à un usage réel.}
+  \begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}p{3.6cm}X}
+    \toprule
+    Texte & Conséquence \\
+    \midrule
+    Loi 09-08 (Maroc) & Autorisation ou déclaration auprès de la CNDP. Pas de décision fondée uniquement sur un traitement automatisé (article 11). \\
+    Loi 84-12 (Maroc)~\cite{loi8412} & Un logiciel destiné au diagnostic peut être un dispositif médical : certificat d'enregistrement avant mise sur le marché (article 12) et matériovigilance (article 24). \\
+    Règlement (UE) 2017/745~\cite{mdr} & Pour l'Europe, un logiciel d'aide au diagnostic est au moins de classe IIa (règle 11). \\
+    Règlement européen sur l'IA~\cite{aiact} & Un tel dispositif est un système à haut risque : gestion des données, journalisation, transparence, contrôle humain et surveillance après mise sur le marché. Ces obligations ont été reportées au 2 août 2028. \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Conformément à l'article 11 de la loi 09-08, l'API ne prend aucune décision : elle fournit une probabilité et ses raisons, et la décision reste au médecin.
+
+\subsection{Traçabilité d'audit}
+L'article 24 de la loi 09-08 demande de pouvoir vérifier après coup quelles données ont été introduites, quand et pour qui. Le tableau~\ref{tab:audit} montre comment le pipeline répond aux questions d'un auditeur.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Questions d'audit et sources de réponse.}
+  \label{tab:audit}
+  \begin{tabularx}{\linewidth}{Xl}
+    \toprule
+    Question & Où trouver la réponse \\
+    \midrule
+    Quel modèle a produit cette prédiction~? & Versions et \texttt{run\_id} dans le journal \\
+    Pourquoi ce résultat~? & Valeurs SHAP du journal \\
+    Ce dossier correspond-il à cette prédiction~? & Empreinte HMAC des données \\
+    Sur quelles données le modèle a-t-il appris~? & Empreinte SHA-256 dans MLflow \\
+    Qui a accepté un changement de raisonnement~? & Historique Git de la référence SHAP \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\subsection{Ce qui manque pour un usage réel}
+\begin{itemize}
+  \item Une authentification, pour savoir qui a demandé chaque prédiction.
+  \item Le chiffrement du journal et sa protection contre la modification.
+  \item Une validation clinique sur des patients marocains actuels, avec une analyse des performances par sexe et par âge.
+  \item Une procédure en cas d'alerte : qui est prévenu, et à partir de quand suspendre le modèle.
+\end{itemize}
+
+% ---------------------------------------------------------------- 8
+\section{Conclusion}
+Nous avons construit un pipeline dans lequel l'explainer SHAP est un composant MLOps à part entière : versionné avec son modèle, vérifié avant chaque mise en production et au démarrage de l'API, contrôlé par l'intégration continue et surveillé en production. Ces contrôles ont été utiles en pratique : ils ont révélé un défaut de sauvegarde de SHAP et bloqué un modèle défectueux dont l'AUC paraissait bonne.
+
+À la question posée, nous répondons : oui, la dérive des explications détecte à l'avance qu'un modèle va changer d'avis lorsque la population ou les mesures changent, bien avant la hausse visible des erreurs. Elle doit cependant être complétée par un suivi des diagnostics confirmés, seul capable de révéler un changement dans la définition de la maladie.
+
+Plusieurs pistes prolongeraient ce travail : valider l'approche sur des données hospitalières actuelles, mesurer l'avance en jours sur un historique réel, et étudier l'effet du seuil de décision sur la sensibilité clinique.
+
+% ---------------------------------------------------------------- Références
+\begin{thebibliography}{99}
+\small
+\bibitem{padmanabhan} Padmanabhan, K., Lu, M., Feng, D., et al. (2026). Explainable machine learning in healthcare: methods, interpretation, and applications for clinical research. \emph{Journal of the American Medical Informatics Association}, 33(8), 1510--1522.
+\bibitem{pesapane} Pesapane, F., et al. (2026). Explainable Artificial Intelligence in Mammography: A Systematic Review of Methods, Evaluation Practices, and Clinical Readiness. \emph{Diagnostics}, 16(9), 1412.
+\bibitem{yang} Yang, et al. (2026). A scoping review of explainable artificial intelligence for medical multimodal data. \emph{npj Digital Medicine}.
+\bibitem{silva} Silva, G. F. dos S., et al. (2025). Strategies for detecting and mitigating dataset shift in machine learning for health predictions: A systematic review. \emph{Journal of Biomedical Informatics}, 104902.
+\bibitem{uci} Janosi, A., Steinbrunn, W., Pfisterer, M., Detrano, R. (1989). Heart Disease. UCI Machine Learning Repository. \url{https://doi.org/10.24432/C52P4X}
+\bibitem{detrano} Detrano, R., et al. (1989). International application of a new probability algorithm for the diagnosis of coronary artery disease. \emph{American Journal of Cardiology}, 64(5), 304--310.
+\bibitem{xgboost} Chen, T., Guestrin, C. (2016). XGBoost: A scalable tree boosting system. \emph{Proceedings of KDD 2016}, 785--794.
+\bibitem{lundberg2017} Lundberg, S. M., Lee, S.-I. (2017). A unified approach to interpreting model predictions. \emph{Advances in Neural Information Processing Systems}, 30.
+\bibitem{lundberg2020} Lundberg, S. M., et al. (2020). From local explanations to global understanding with explainable AI for trees. \emph{Nature Machine Intelligence}, 2, 56--67.
+\bibitem{loi0908} Loi n° 09-08 relative à la protection des personnes physiques à l'égard du traitement des données à caractère personnel. Bulletin officiel n° 5714 du 5 mars 2009.
+\bibitem{loi8412} Loi n° 84-12 relative aux dispositifs médicaux, promulguée par le dahir n° 1-13-90 du 30 août 2013.
+\bibitem{mdr} Règlement (UE) 2017/745 du Parlement européen et du Conseil du 5 avril 2017 relatif aux dispositifs médicaux.
+\bibitem{aiact} Règlement (UE) 2024/1689 sur l'intelligence artificielle, modifié par le règlement (UE) 2026/1744 (« omnibus numérique »).
+\end{thebibliography}
+
+\end{document}
