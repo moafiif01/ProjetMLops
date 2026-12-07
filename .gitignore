@@ -15,3 +15,6 @@ docs/report/*.aux
 docs/report/*.log
 docs/report/*.toc
 docs/report/*.out
+
+# Modèle de rapport d'un autre projet (Big Data), pas à publier ici
+report/

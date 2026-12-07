@@ -17,9 +17,10 @@
 \usepackage{fancyhdr}
 \usepackage[hidelinks]{hyperref}
 
-\graphicspath{{../../reports/}}
+\graphicspath{{../../reports/}{figures/}}
 \input{generated/resultats.tex}
 
+\definecolor{EnsamBlue}{RGB}{21,60,85}  % bleu officiel ENSAM, comme sur la page de garde
 \definecolor{accent}{HTML}{2A78D6}
 \definecolor{muted}{HTML}{666666}
 \hypersetup{colorlinks=true,linkcolor=black,urlcolor=accent,citecolor=accent}
@@ -53,34 +54,75 @@
 \begin{document}
 
 % ---------------------------------------------------------------- Page de garde
+% Même mise en page (et mêmes marges) que la page de garde officielle ENSAM Rabat / UM5.
+\newgeometry{top=1.8cm,bottom=1.8cm,left=2.0cm,right=1.8cm}
 \begin{titlepage}
-  \thispagestyle{empty}
+\thispagestyle{empty}
+
+% Logos
+\vspace*{-0.5cm}
+\noindent
+\begin{minipage}[c]{0.49\textwidth}
+  \raggedright
+  \includegraphics[height=2.8cm,keepaspectratio]{logo-ensam-rabat.png}
+\end{minipage}
+\begin{minipage}[c]{0.49\textwidth}
+  \raggedleft
+  \includegraphics[height=2.8cm,keepaspectratio]{logo-um5.png}
+\end{minipage}
+
+\vspace{1cm}
+
+% En-tête
+\begin{center}
+{\fontsize{17}{21}\selectfont\bfseries PROJET ACADÉMIQUE}\\[0.25cm]
+{\fontsize{14}{18}\selectfont\color{gray} MODULE : MLOPS ET CLOUD COMPUTING}\\[0.3cm]
+{\fontsize{14}{16}\selectfont Filière : Ingénierie Numérique en Data Science et Intelligence Artificielle}
+
+\vspace{1cm}
+
+% Titre du projet
+{\color{EnsamBlue}\rule{\textwidth}{2pt}}
+
+\vspace{0.6cm}
+\begin{minipage}{0.96\textwidth}
   \centering
-  \placeholder{2.6cm}{Logos de l'Université Mohammed V et de l'ENSAM Rabat}
+  {\fontsize{22}{28}\selectfont\bfseries\color{EnsamBlue}
+  Pipeline MLOps explicable pour la prédiction du risque cardiaque}
+\end{minipage}
+\vspace{0.6cm}
 
-  \vspace{1.2cm}
-  {\large Université Mohammed V -- ENSAM Rabat\par}
-  {\large Filière INDIA -- Semestre 5\par}
-  {\large Module MLOps et Cloud computing\par}
+{\color{EnsamBlue}\rule{\textwidth}{2pt}}
+\end{center}
 
-  \vspace{2cm}
-  {\color{accent}\rule{\linewidth}{1pt}}\\[0.5cm]
-  {\LARGE\bfseries Pipeline MLOps explicable pour la prédiction du risque cardiaque\par}
-  \vspace{0.3cm}
-  {\large Peut-on détecter à l'avance qu'un modèle clinique change d'avis\\ grâce à la dérive de ses explications~?\par}
-  {\color{accent}\rule{\linewidth}{1pt}}
+\vspace{1.2cm}
 
-  \vspace{2.2cm}
-  \begin{tabular}{rl}
-    Réalisé par : & \textbf{[Nom Prénom]} \\
-                  & \textbf{[Nom Prénom]} \\[6pt]
-    Encadré par : & Pr. El Qadi \\[6pt]
-    Code source : & \url{https://github.com/[compte]/heart-risk-xai-mlops}
-  \end{tabular}
+% Encadrement
+\begin{center}
+{\fontsize{12}{15}\selectfont\bfseries\itshape\color{EnsamBlue} Encadré par :}\\[0.4cm]
+{\fontsize{13}{17}\selectfont Prof. A. Elqadi}
 
-  \vfill
-  {\large Année universitaire 2026/2027\par}
+\vspace{1.1cm}
+
+% Réalisé par
+{\fontsize{12}{15}\selectfont\bfseries\itshape\color{EnsamBlue} Réalisé par :}
+
+\vspace{0.5cm}
+\begin{tabular}{cc}
+  \fontsize{12}{16}\selectfont\bfseries AFIF Mohamed & \qquad\qquad\qquad
+  \fontsize{12}{16}\selectfont\bfseries LACHGAR Ridouan
+\end{tabular}
+\end{center}
+
+\vfill
+
+% Année universitaire
+\begin{center}
+  {\color{EnsamBlue}\rule{0.55\textwidth}{0.8pt}}\\[0.35cm]
+  {\fontsize{12}{15}\selectfont\bfseries\color{gray} Année universitaire 2026 -- 2027}
+\end{center}
 \end{titlepage}
+\restoregeometry
 
 % ---------------------------------------------------------------- Résumé
 \section*{Résumé}
