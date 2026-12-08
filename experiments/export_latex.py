@@ -12,9 +12,9 @@ import pandas as pd
 from mlflow import MlflowClient
 
 from experiments.early_warning import SCENARIOS
-from src.config import COLUMNS, DECISION_THRESHOLD, ROOT
+from src.config import DECISION_THRESHOLD, ROOT
 from src.data import split_cleveland
-from src.explain import compute_shap, load_bundle, top_factors
+from src.explain import load_bundle
 
 OUT = ROOT / "docs" / "report" / "generated" / "resultats.tex"
 REPORTS = ROOT / "reports"
@@ -118,40 +118,11 @@ def early_warning_macros() -> list[str]:
     ]
 
 
-# Patient d'exemple de la documentation de l'API.
-EXAMPLE = {
-    "age": 63, "sex": 1, "cp": 4, "trestbps": 145, "chol": 233, "fbs": 1, "restecg": 2,
-    "thalach": 120, "exang": 1, "oldpeak": 2.3, "slope": 2, "ca": 2, "thal": 7,
-}  # fmt: skip
-
-
-def example_response() -> str:
-    """Réponse de /predict pour le patient d'exemple, calculée par le modèle en production."""
-    bundle = load_bundle()
-    X = pd.DataFrame([EXAMPLE], columns=COLUMNS).astype(float)
-    shap_row = compute_shap(bundle.explainer, X).iloc[0]
-    response = {
-        "probability": round(float(bundle.model.predict_proba(X)[0, 1]), 4),
-        "top_factors": [
-            {k: f[k] for k in ("label", "value", "value_label", "shap", "effect")}
-            for f in top_factors(shap_row, X.iloc[0])
-        ],
-        "missing_exams": [],
-        "model_version": bundle.model_version,
-        "explainer_version": bundle.explainer_version,
-    }
-    # Une ligne par facteur, pour un extrait compact dans le rapport.
-    factors = ",\n".join(f"    {json.dumps(f, ensure_ascii=False)}" for f in response.pop("top_factors"))
-    body = json.dumps(response, indent=2, ensure_ascii=False)
-    return body.replace('  "missing_exams"', '  "top_factors": [\n' + factors + '\n  ],\n  "missing_exams"', 1)
-
-
 def main() -> None:
     lines = ["% Fichier généré par experiments/export_latex.py : ne pas modifier à la main."]
     lines += model_macros() + drift_macros() + gate_macros() + early_warning_macros()
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text("\n".join(lines) + "\n", encoding="utf-8")
-    (OUT.parent / "exemple_predict.json").write_text(example_response() + "\n", encoding="utf-8")
     print(f"Résultats écrits dans {OUT.relative_to(ROOT)}")
 
 

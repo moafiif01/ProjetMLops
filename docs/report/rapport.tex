@@ -11,6 +11,7 @@
 \usepackage{array}
 \usepackage{xcolor}
 \usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,fit,backgrounds,babel}
 \usepackage{caption}
 \usepackage{enumitem}
 \usepackage{listings}
@@ -43,6 +44,12 @@
   literate={é}{{\'e}}1 {è}{{\`e}}1 {à}{{\`a}}1}
 
 % Emplacement réservé : #1 hauteur, #2 consigne (ce qu'il faut y mettre).
+\tikzset{
+  bloc/.style={draw=EnsamBlue, fill=EnsamBlue!6, rounded corners=3pt, align=center,
+    text width=2.75cm, minimum height=1.25cm, font=\footnotesize, line width=0.7pt},
+  fleche/.style={-{Stealth[length=2.2mm]}, line width=0.7pt, draw=EnsamBlue},
+  note/.style={font=\scriptsize\itshape, text=black!65, align=center}}
+
 \newcommand{\placeholder}[2]{%
   \begin{tikzpicture}
     \node[draw=black!35, dashed, line width=0.8pt, fill=black!3,
@@ -182,7 +189,7 @@ SHAP~\cite{lundberg2017} attribue à chaque variable une contribution à la pré
 
 \begin{figure}[htbp]
   \centering
-  \includegraphics[width=0.66\linewidth]{shap_summary.png}
+  \includegraphics[width=0.56\linewidth]{shap_summary.png}
   \caption{Résumé SHAP sur les patients d'entraînement. Chaque point est un patient ; sa couleur indique la valeur de la mesure (rouge = élevée).}
   \label{fig:shap}
 \end{figure}
@@ -197,8 +204,30 @@ La figure~\ref{fig:archi} résume le pipeline. Un entraînement produit un \emph
 
 \begin{figure}[htbp]
   \centering
-  \placeholder{4.4cm}{Diagramme d'architecture. Boîtes de gauche à droite : Données UCI (4 hôpitaux) $\rightarrow$ Entraînement (\texttt{src/train.py}) $\rightarrow$ Registre MLflow (modèle + explainer + référence SHAP) $\rightarrow$ Contrôles (relecture, additivité, classement) $\rightarrow$ alias \texttt{champion} $\rightarrow$ API FastAPI $\rightarrow$ Journal d'audit $\rightarrow$ Rapport de dérive (PSI, KS, Evidently). Flèche de retour en pointillés : alerte $\rightarrow$ réentraînement. Encadrer la CI GitHub Actions autour des trois premières étapes.}
-  \caption{Architecture du pipeline.}
+  \begin{tikzpicture}[node distance=0.55cm and 0.75cm]
+    \node[bloc] (data) {\textbf{Données UCI}\\4 hôpitaux\\empreinte SHA-256};
+    \node[bloc, right=of data] (train) {\textbf{Entraînement}\\XGBoost + TreeSHAP\\\texttt{src/train.py}};
+    \node[bloc, right=of train] (reg) {\textbf{Registre MLflow}\\modèle + explainer\\alias \texttt{candidate}};
+    \node[bloc, right=of reg] (ctrl) {\textbf{Contrôles}\\relecture, additivité,\\classement SHAP};
+    \node[bloc, below=1.5cm of ctrl] (champ) {\textbf{Alias}\\\texttt{champion}};
+    \node[bloc, left=of champ] (api) {\textbf{API FastAPI}\\\texttt{/predict}\\probabilité + top-3};
+    \node[bloc, left=of api] (log) {\textbf{Journal d'audit}\\versions, HMAC,\\valeurs SHAP};
+    \node[bloc, left=of log] (drift) {\textbf{Rapport de dérive}\\PSI, KS,\\Evidently};
+    \draw[fleche] (data) -- (train);
+    \draw[fleche] (train) -- (reg);
+    \draw[fleche] (reg) -- (ctrl);
+    \draw[fleche] (ctrl) -- node[note, right] {succès} (champ);
+    \draw[fleche] (champ) -- (api);
+    \draw[fleche] (api) -- (log);
+    \draw[fleche] (log) -- (drift);
+    \draw[fleche, dashed] (drift.north) -- node[note, left, pos=0.45] {alerte\\$\Rightarrow$ réentraîner} (data.south);
+    \node[note, above=0.12cm of ctrl] (stop) {échec : promotion bloquée};
+    \begin{scope}[on background layer]
+      \node[draw=black!40, dashed, rounded corners=4pt, fill=black!2, inner sep=0.22cm,
+            fit=(train)(reg)(ctrl)(stop), label={[note]above left:intégration continue (GitHub Actions)}] {};
+    \end{scope}
+  \end{tikzpicture}
+  \caption{Architecture du pipeline. L'explainer suit le même chemin que le modèle, du registre jusqu'à la surveillance.}
   \label{fig:archi}
 \end{figure}
 
@@ -212,8 +241,8 @@ Les deux alias sont toujours placés \emph{ensemble} sur le modèle et l'explain
 
 \begin{figure}[htbp]
   \centering
-  \placeholder{3.4cm}{Capture d'écran de l'interface MLflow (\texttt{mlflow ui --backend-store-uri sqlite:///mlflow.db}), onglet \emph{Models} : les modèles \texttt{heart-risk-model} et \texttt{heart-risk-explainer} avec leurs versions et les alias \texttt{champion} et \texttt{candidate}.}
-  \caption{Registre MLflow : modèle et explainer versionnés ensemble.}
+  \includegraphics[width=0.62\linewidth]{fig_mlflow_registry.png}
+  \caption{Registre MLflow : la version 3 du modèle porte les alias \texttt{candidate} et \texttt{champion}. L'explainer est enregistré de la même façon sous \texttt{heart-risk-explainer}.}
 \end{figure}
 
 \subsection{Contrôles avant mise en production}\label{sec:controles}
@@ -256,24 +285,23 @@ Lorsqu'un changement de classement est voulu (nouvelles données, par exemple), 
 
 \begin{figure}[htbp]
   \centering
-  \placeholder{3.2cm}{Capture d'écran d'une exécution GitHub Actions réussie (onglet \emph{Actions} du dépôt) montrant les étapes : Style, Entraînement, Contrôle de classement SHAP, Tests, Monitoring de dérive.}
-  \caption{Chaîne d'intégration continue.}
+  \includegraphics[width=0.78\linewidth]{fig_ci_github_actions.png}
+  \caption{Exécution de l'intégration continue sur GitHub Actions : toutes les étapes, dont le contrôle de classement SHAP, sont passées.}
 \end{figure}
 
 % ---------------------------------------------------------------- 4
 \section{API de prédiction}\label{sec:api}
 L'API FastAPI expose deux routes : \texttt{/health}, qui indique les versions en service, et \texttt{/predict}. Les données reçues sont validées : une valeur hors des plages plausibles est rejetée, et un examen non réalisé peut être envoyé comme valeur nulle. Nous avons vérifié qu'aucun des 920 patients des quatre hôpitaux n'est rejeté à tort.
 
-\lstinputlisting[caption={Réponse de \texttt{/predict} pour le patient d'exemple, produite par le modèle en production.}]{generated/exemple_predict.json}
-
-Chaque facteur est donné avec un libellé lisible, la valeur du patient et sa signification (« asymptomatique » plutôt que « 4 »). Il indique aussi le sens de l'effet. La réponse signale les examens manquants, car le modèle a peu vu de données incomplètes et son estimation est alors moins sûre.
+La figure~\ref{fig:swagger} montre la réponse pour un patient. Chaque facteur est donné avec un libellé lisible, la valeur du patient et sa signification (« asymptomatique » plutôt que « 4 »). Il indique aussi le sens de l'effet. La réponse signale les examens manquants, car le modèle a peu vu de données incomplètes et son estimation est alors moins sûre.
 
 Chaque prédiction ajoute une ligne au journal d'audit : identifiant, date, versions du modèle et de l'explainer, empreinte des données et valeurs SHAP. Le journal ne contient aucune mesure clinique brute (section~\ref{sec:conformite}).
 
 \begin{figure}[htbp]
   \centering
-  \placeholder{3.4cm}{Capture d'écran de la page \texttt{http://localhost:8000/docs} (Swagger) après l'envoi du patient d'exemple à \texttt{/predict}, montrant la probabilité et les trois facteurs.}
-  \caption{Documentation interactive de l'API.}
+  \includegraphics[width=0.76\linewidth]{fig_swagger_predict.png}
+  \caption{Réponse de \texttt{/predict} dans la documentation interactive de l'API (Swagger).}
+  \label{fig:swagger}
 \end{figure}
 
 % ---------------------------------------------------------------- 5
@@ -311,8 +339,8 @@ Le tableau~\ref{tab:derive} montre que le rapport reste calme sur de nouveaux pa
 
 \begin{figure}[htbp]
   \centering
-  \placeholder{3.4cm}{Capture d'écran du rapport Evidently \texttt{reports/drift\_hungarian.html} (généré par \texttt{python -m monitoring.drift\_report --site hungarian}), montrant le tableau de dérive des valeurs SHAP par variable.}
-  \caption{Rapport de dérive Evidently sur l'hôpital hongrois.}
+  \includegraphics[width=0.62\linewidth]{fig_evidently_drift.png}
+  \caption{Rapport Evidently sur les valeurs SHAP des patients hongrois. Son test KS, appliqué variable par variable sans pondération, signale les 13 variables, y compris la glycémie que le modèle utilise à peine.}
 \end{figure}
 
 % ---------------------------------------------------------------- 6
@@ -381,8 +409,20 @@ Les données reçues sont résumées par une empreinte HMAC-SHA256. La clé n'es
 
 \begin{figure}[htbp]
   \centering
-  \placeholder{3.2cm}{Schéma du flux des données : requête (mesures du patient) $\rightarrow$ API $\rightarrow$ réponse au clinicien ; en parallèle, journal d'audit ne recevant que l'empreinte HMAC, les versions et les valeurs SHAP. Indiquer où s'appliquent le chiffrement, le contrôle d'accès et la durée de conservation.}
-  \caption{Données conservées et données écartées.}
+  \begin{tikzpicture}[node distance=0.6cm and 1.1cm]
+    \node[bloc] (clin) {\textbf{Clinicien}};
+    \node[bloc, right=1.9cm of clin] (api) {\textbf{API}\\modèle + explainer};
+    \node[bloc, right=1.9cm of api, text width=3.3cm] (log) {\textbf{Journal d'audit}\\date, versions, \texttt{run\_id}\\empreinte HMAC\\valeurs SHAP};
+    \node[bloc, below=0.8cm of log, text width=3.3cm] (drift) {\textbf{Rapport de dérive}};
+    \node[bloc, below=0.8cm of api, draw=red!60!black, fill=red!4, text width=3.3cm] (raw) {\textbf{Mesures brutes}\\jamais conservées};
+    \draw[fleche] ([yshift=3pt]clin.east) -- node[note, above] {mesures} ([yshift=3pt]api.west);
+    \draw[fleche] ([yshift=-3pt]api.west) -- node[note, below] {réponse} ([yshift=-3pt]clin.east);
+    \draw[fleche] (api) -- (log);
+    \draw[fleche] (log) -- (drift);
+    \draw[fleche, dashed, draw=red!60!black] (api) -- node[note, right] {écartées} (raw);
+    \node[note, above=0.1cm of log] {requis en usage réel : chiffrement,\\contrôle d'accès, durée de conservation};
+  \end{tikzpicture}
+  \caption{Données conservées et données écartées. Le clinicien voit les mesures et l'explication ; le journal n'en garde qu'une empreinte et les valeurs SHAP.}
 \end{figure}
 
 \subsection{Réglementation}
@@ -441,7 +481,7 @@ Plusieurs pistes prolongeraient ce travail : valider l'approche sur des données
 
 % ---------------------------------------------------------------- Références
 \begin{thebibliography}{99}
-\small
+\footnotesize\setlength{\itemsep}{0.5pt}
 \bibitem{padmanabhan} Padmanabhan, K., Lu, M., Feng, D., et al. (2026). Explainable machine learning in healthcare: methods, interpretation, and applications for clinical research. \emph{Journal of the American Medical Informatics Association}, 33(8), 1510--1522.
 \bibitem{pesapane} Pesapane, F., et al. (2026). Explainable Artificial Intelligence in Mammography: A Systematic Review of Methods, Evaluation Practices, and Clinical Readiness. \emph{Diagnostics}, 16(9), 1412.
 \bibitem{yang} Yang, et al. (2026). A scoping review of explainable artificial intelligence for medical multimodal data. \emph{npj Digital Medicine}.
